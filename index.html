@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar Trend</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#b4500f">
+<link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="Aplikasi riset tren konten faceless bertema konstruksi dan engineering. Pengguna membuka pencarian tren di situs umum, menyimpan ide ke bank ide, memberi status dan skor, menulis naskah, dan mengunduh CSV.">
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--ink:#1d211f;--mute:#676d69;--line:#dcdad2;--acc:#b4500f;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#151715;--card:#1f2220;--ink:#eceee9;--mute:#9ca39d;--line:#343935;--acc:#f28c3f;--on:#1a1005}}
+:root[data-theme="light"]{--bg:#f4f3ef;--card:#fff;--ink:#1d211f;--mute:#676d69;--line:#dcdad2;--acc:#b4500f;--on:#fff}
+:root[data-theme="dark"]{--bg:#151715;--card:#1f2220;--ink:#eceee9;--mute:#9ca39d;--line:#343935;--acc:#f28c3f;--on:#1a1005}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main,header{max-width:680px;margin:auto;padding:12px 16px}
+h1{font-size:22px;margin:4px 0}h2{font-size:16px;margin:0 0 4px}p{margin:4px 0}
+.mute,small{color:var(--mute);font-size:13px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:9px 12px;min-height:42px}
+input,select,textarea{width:100%;font-size:16px}
+button{cursor:pointer}button:disabled{opacity:.5}
+.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+nav{display:flex;gap:8px}nav button{flex:1}nav [aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row>select,.row>input{flex:1;min-width:130px;width:auto}
+.tag{font-size:12px;color:var(--acc);font-weight:700}
+pre{white-space:pre-wrap;font:14px/1.5 system-ui,sans-serif;border-top:1px solid var(--line);padding-top:8px}
+label{display:block;margin-top:8px;font-size:13px}a{color:var(--acc)}
+</style></head><body>
+<header><h1>Radar Trend</h1><p class="mute">Riset tren dan bank ide konten faceless</p>
+<nav><button id="tR" aria-pressed="true">Riset</button><button id="tB" aria-pressed="false">Bank Ide (<span id="count">0</span>)</button></nav></header>
+<main>
+<p id="msg" class="mute" role="status"></p>
+<section id="riset">
+<div class="card">
+<h2>Cari tren terbaru</h2>
+<div class="row"><select id="sub" aria-label="Subniche"><option>Semua subniche</option><option>Fakta di balik layar</option><option>Struktur</option><option>Engineering</option><option>Manajemen konstruksi</option><option>Survei</option></select></div>
+<div class="row"><input id="topic" placeholder="Topik khusus (opsional)" aria-label="Topik khusus"></div>
+<div class="row" id="go"></div>
+<small>Membuka situs pencarian biasa, tanpa memakai kuota Claude. Temukan topik, lalu catat di Bank Ide.</small>
+</div>
+<h2 id="seedH">Temuan awal, 24 Des 2026</h2><div id="seeds"></div>
+</section>
+<section id="bank" hidden>
+<div class="row"><input id="q" placeholder="Cari ide" aria-label="Cari ide"></div>
+<div class="row"><select id="fSub" aria-label="Filter subniche"></select><select id="fStat" aria-label="Filter status"></select></div>
+<div class="row"><button class="pri" id="add">Tambah ide</button><button id="csv" type="button">Unduh CSV</button><button id="imp" type="button">Impor CSV</button><input id="file" type="file" accept=".csv,text/csv" hidden></div>
+<form id="form" class="card" hidden>
+<label>Judul<input id="eTitle" required maxlength="200"></label>
+<label>Hook<input id="eHook" maxlength="300"></label>
+<label>Subniche<select id="eSub"></select></label>
+<label>Status<select id="eStat"></select></label>
+<label>Potensi (1 sampai 5)<select id="eScore"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+<label>Catatan<textarea id="eNotes" rows="4" maxlength="5000"></textarea></label>
+<label>Naskah<textarea id="eScript" rows="10" maxlength="20000"></textarea></label>
+<div class="row"><button type="button" id="tpl">Isi kerangka naskah</button></div>
+<div class="row"><button class="pri">Simpan</button><button type="button" id="cancel">Batal</button></div>
+</form>
+<div id="list"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const SUBS=["Fakta di balik layar","Struktur","Engineering","Manajemen konstruksi","Survei"],STATS=["Ide","Riset","Naskah","Produksi","Tayang"];
+const SEEDS=[
+{title:"Kenapa jembatan bisa ambruk saat banjir?",sub:"Struktur",hook:"Air banjir bukan satu-satunya musuh jembatan.",why:"Beberapa jembatan putus pada Desember 2026. Jelaskan mekanisme umum, jangan menuduh penyebab.",sources:["https://www.bantennews.co.id/jembatan-cigarendong-pandeglang-ambruk-500-kk-terancam-terisolasi/","https://beritajatim.com/jembatan-garuda-di-ponorogo-hanyut-anak-sekolah-dan-petani-kini-harus-memutar-lebih-2-kilometer"]},
+{title:"Cara membangun tembok di tengah laut",sub:"Engineering",hook:"575 kilometer tanggul. Mulainya dari mana?",why:"Giant Sea Wall Pantura sedang ramai dan cocok dibuat serial.",sources:["https://kumparan.com/kumparanbisnis/prabowo-sebut-giant-sea-wall-pantura-butuh-20-tahun-investasi-usd-100-m-28gzCs9JmAf"]},
+{title:"Bangunan seperti apa yang bertahan dari tsunami?",sub:"Struktur",hook:"Kenapa ada bangunan yang tetap berdiri?",why:"Momentum 26 Desember. Gunakan nada hormat.",sources:[]},
+{title:"Apa yang diukur surveyor di pinggir jalan?",sub:"Survei",hook:"Alat di tripod itu bukan kamera.",why:"Topik evergreen dengan visual sederhana.",sources:[]},
+{title:"Kenapa satu keterlambatan menggeser seluruh proyek?",sub:"Manajemen konstruksi",hook:"Telat 1 hari di sini, proyek mundur seminggu.",why:"Evergreen: jelaskan jalur kritis dengan animasi.",sources:[]}];
+let ideas=[],col=null,dl=null,editing=null,ready=false;
+const say=t=>$("msg").textContent=t;
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn,cls){const b=el("button",text,cls);b.type="button";b.onclick=fn;return b}
+function fill(s,arr,first){s.replaceChildren(...(first?[first,...arr]:arr).map(x=>el("option",x)))}
+fill($("fSub"),SUBS,"Semua subniche");fill($("fStat"),STATS,"Semua status");fill($("eSub"),SUBS);fill($("eStat"),STATS);
+function links(box,src){(Array.isArray(src)?src:[]).filter(u=>typeof u==="string"&&u.startsWith("https://")).slice(0,4).forEach((u,i)=>{const a=el("a","Sumber "+(i+1));a.href=u;a.target="_blank";a.rel="noopener";box.append(a," ")})}
+function trendCard(t){const c=el("div",null,"card");c.append(el("div",t.sub,"tag"),el("h2",t.title),el("p",t.hook),el("p",t.why,"mute"));const s=el("p");links(s,t.sources);c.append(s);
+const b=btn("Simpan ke bank",async()=>{b.disabled=true;if(await create({title:t.title,hook:t.hook,sub:SUBS.includes(t.sub)?t.sub:SUBS[0],notes:t.why,sources:t.sources||[]}))b.textContent="Tersimpan";else b.disabled=false},"pri");
+if(ideas.some(i=>i.title===t.title)){b.textContent="Tersimpan";b.disabled=true}c.append(b);return c}
+function seeds(){$("seeds").replaceChildren(...SEEDS.map(trendCard))}
+async function create(d){if(!ready){say("Bank ide belum siap. Coba lagi sebentar.");return false}
+const id="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);return save(id,{status:"Ide",score:3,notes:"",script:"",sources:[],created:Date.now(),...d})}
+async function save(id,d){try{if(col)await col.doc(id).set(d);else{ideas=[{id,...d},...ideas.filter(i=>i.id!==id)];store()}return true}catch(e){say("Gagal menyimpan. Coba lagi.");return false}}
+async function remove(id){try{if(col)await col.doc(id).delete();else{ideas=ideas.filter(i=>i.id!==id);store()}}catch(e){say("Gagal menghapus.")}}
+function store(){try{localStorage.setItem("ideas",JSON.stringify(ideas))}catch(e){say("Ide hanya tersimpan selama halaman terbuka.")}render()}
+function render(){$("count").textContent=ideas.length;const q=$("q").value.toLowerCase(),fs=$("fSub").selectedIndex,ft=$("fStat").selectedIndex;
+const rows=ideas.filter(i=>(!fs||i.sub===$("fSub").value)&&(!ft||i.status===$("fStat").value)&&[i.title,i.hook,i.notes].join(" ").toLowerCase().includes(q)).sort((a,b)=>b.score-a.score||b.created-a.created);
+$("list").replaceChildren(...(rows.length?rows.map(ideaCard):[el("p",!ready?"Memuat...":ideas.length?"Tidak ada ide yang cocok.":"Bank masih kosong. Simpan temuan dari tab Riset atau tambah sendiri.","mute")]))}
+const openScripts=new Set();
+function ideaCard(i){const c=el("div",null,"card");c.append(el("div",i.sub+" · "+i.status+" · potensi "+i.score+"/5","tag"),el("h2",i.title),el("p",i.hook));if(i.notes)c.append(el("p",i.notes,"mute"));const s=el("p");links(s,i.sources);c.append(s);
+const r=el("div",null,"row");r.append(btn("Ubah",()=>openForm(i)));
+const del=btn("Hapus",()=>{if(del.dataset.ok)remove(i.id);else{del.dataset.ok=1;del.textContent="Ketuk lagi untuk hapus"}});r.append(del);c.append(r);
+const d=el("details"),out=el("pre",i.script);d.open=openScripts.has(i.id);d.ontoggle=()=>d.open?openScripts.add(i.id):openScripts.delete(i.id);
+d.append(el("summary","Naskah"),out);if(i.script)d.append(btn("Salin naskah",async()=>{try{await navigator.clipboard.writeText(i.script);say("Naskah disalin.")}catch(e){say("Tidak bisa menyalin. Blok teksnya lalu salin.")}}));
+d.hidden=!i.script;c.append(d);return c}
+const KW={"Semua subniche":"konstruksi","Fakta di balik layar":"proyek konstruksi","Struktur":"struktur bangunan","Engineering":"teknik sipil","Manajemen konstruksi":"manajemen proyek konstruksi","Survei":"survei pemetaan"};
+const SITES=[["Google Trends",q=>"https://trends.google.com/trends/explore?geo=ID&date=today%201-m&q="+q],["YouTube",q=>"https://www.youtube.com/results?search_query="+q],["TikTok",q=>"https://www.tiktok.com/search?q="+q],["Facebook",q=>"https://www.facebook.com/search/videos?q="+q],["IG Reels",q=>"https://www.instagram.com/explore/search/keyword/?q="+q],["Berita",q=>"https://news.google.com/search?hl=id&gl=ID&ceid=ID:id&q="+q]];
+function searchLinks(){const q=encodeURIComponent($("topic").value.trim()||KW[$("sub").value]);$("go").replaceChildren(...SITES.map(([n,f])=>{const a=el("a",n);a.href=f(q);a.target="_blank";a.rel="noopener";a.style.cssText="padding:9px 12px;border:1px solid var(--line);border-radius:10px";return a}))}
+$("sub").onchange=$("topic").oninput=searchLinks;searchLinks();
+$("tpl").onclick=()=>{if($("eScript").value.trim())return say("Kolom naskah sudah berisi.");$("eScript").value=["HOOK: "+$("eHook").value,...[1,2,3,4,5,6].map(n=>"\nADEGAN "+n+"\nNarasi: \nVisual (3D isometrik cutaway, tanpa teks): ")].join("\n")};
+function tab(b){$("riset").hidden=b;$("bank").hidden=!b;$("tR").setAttribute("aria-pressed",!b);$("tB").setAttribute("aria-pressed",b);if(!b)seeds()}
+$("tR").onclick=()=>tab(false);$("tB").onclick=()=>tab(true);
+function openForm(i){editing=i?i.id:null;$("form").hidden=false;$("eTitle").value=i?i.title:"";$("eHook").value=i?i.hook:"";$("eSub").value=i?i.sub:SUBS[0];$("eStat").value=i?i.status:"Ide";$("eScore").value=i?i.score:3;$("eNotes").value=i?i.notes:"";$("eScript").value=i?i.script||"":"";$("form").scrollIntoView();$("eTitle").focus()}
+$("add").onclick=()=>openForm(null);$("cancel").onclick=()=>$("form").hidden=true;
+const vals=()=>({title:$("eTitle").value.trim(),hook:$("eHook").value,sub:$("eSub").value,status:$("eStat").value,score:+$("eScore").value,notes:$("eNotes").value,script:$("eScript").value});
+$("form").onsubmit=async e=>{e.preventDefault();const v=vals();if(!v.title)return;const cur=ideas.find(i=>i.id===editing);let ok;if(cur){const{id,...d}=cur;ok=await save(id,{...d,...v})}else ok=await create(v);if(ok)$("form").hidden=true};
+["q","fSub","fStat"].forEach(id=>$(id).oninput=render);
+$("csv").onclick=async()=>{const esc=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+const data=["Judul,Hook,Subniche,Status,Potensi,Catatan,Naskah",...ideas.map(i=>[i.title,i.hook,i.sub,i.status,i.score,i.notes,i.script].map(esc).join(","))].join("\n");
+const a=el("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+data],{type:"text/csv"}));a.download="bank-ide.csv";document.body.append(a);a.click();a.remove()};
+function parse(t){const R=[];let r=[],c="",q=false;t=t.replace(/^\ufeff/,"");for(let i=0;i<t.length;i++){const h=t[i];if(q){if(h==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=h}else if(h==='"')q=true;else if(h===","){r.push(c);c=""}else if(h==="\n"){r.push(c.replace(/\r$/,""));R.push(r);r=[];c=""}else c+=h}if(c||r.length){r.push(c);R.push(r)}return R}
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;const R=parse(await f.text()).slice(1);let n=0;const un=v=>String(v||"").replace(/^'(?=[=+\-@])/,"");
+for(const r of R){const[title,hook,sub,status,score,notes,scr]=r.map(un);if(!title||ideas.some(i=>i.title===title))continue;if(await create({title,hook:hook||"",sub:SUBS.includes(sub)?sub:SUBS[0],status:STATS.includes(status)?status:"Ide",score:+score||3,notes:notes||"",script:scr||""}))n++}
+$("file").value="";say(n+" ide diimpor.")};
+window.claude?.hot?.snapshot(()=>({bank:!$("bank").hidden,form:$("form").hidden?null:{editing,...vals()},topic:$("topic").value,sub:$("sub").value}));
+function restore(d){if(!d)return;$("topic").value=d.topic||"";$("sub").value=d.sub||"Semua subniche";searchLinks();if(d.bank)tab(true);if(d.form){openForm({...d.form,id:d.form.editing})}}
+window.claude?.hot?.ready?window.claude.hot.ready(restore):restore(window.claude?.hot?.data);
+seeds();render();
+function local(){col=null;try{ideas=JSON.parse(localStorage.getItem("ideas"))||[]}catch(e){}ready=true;render();seeds();say("Ide disimpan di perangkat ini saja.")}
+(async()=>{const use=n=>window.claude?window.claude.use(n):Promise.resolve(null);
+const[db,user]=await Promise.all([use("db"),use("user")]);const uid=db&&user?await user.id():null;
+if(!uid)return local();col=db.collection("data/users/"+uid);
+col.onSnapshot(s=>{ideas=s.docs.map(x=>({id:x.id,...x.data()}));ready=true;render();seeds()},()=>say("Bank ide gagal dimuat. Muat ulang halaman."))})();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script></body></html>
